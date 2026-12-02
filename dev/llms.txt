@@ -80,6 +80,7 @@
 - [BigQuery](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/bigquery/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/bigquery/index.md))
 - [GCS](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gcs/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gcs/index.md))
 - [SQL](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sql/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/sql/index.md))
+- [Elasticsearch](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/elasticsearch/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/elasticsearch/index.md))
 - [CRM, Sales & Analytics](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/crm_sales_analytics/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/crm_sales_analytics/index.md))
 - [REST API](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/rest_api/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/rest_api/index.md))
 - [Unity Catalog](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/unity_catalog/) ([md](https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/unity_catalog/index.md))
@@ -182,7 +183,6 @@
 #### Projects
 - [Create Project](https://docs.hopsworks.ai/latest/user_guides/projects/project/create_project/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/create_project/index.md))
 - [Manage Members](https://docs.hopsworks.ai/latest/user_guides/projects/project/manage_members/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/project/manage_members/index.md))
-- [Wizard](https://docs.hopsworks.ai/latest/user_guides/projects/wizard/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/wizard/index.md))
 - [Search](https://docs.hopsworks.ai/latest/user_guides/projects/search/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/search/index.md))
 - [Dataset Sharing](https://docs.hopsworks.ai/latest/user_guides/projects/datasets/sharing/) ([md](https://docs.hopsworks.ai/latest/user_guides/projects/datasets/sharing/index.md))
 
@@ -369,6 +369,8 @@
 - [User Management](https://docs.hopsworks.ai/latest/setup_installation/admin/user/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/user/index.md))
 - [Project Management](https://docs.hopsworks.ai/latest/setup_installation/admin/project/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/project/index.md))
 - [Custom Project Roles](https://docs.hopsworks.ai/latest/setup_installation/admin/project_roles/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/project_roles/index.md))
+- [Banners](https://docs.hopsworks.ai/latest/setup_installation/admin/banner/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/banner/index.md))
+- [Branding](https://docs.hopsworks.ai/latest/setup_installation/admin/branding/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/branding/index.md))
 - [Configure Alerts](https://docs.hopsworks.ai/latest/setup_installation/admin/alert/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/alert/index.md))
 - [IAM Role Chaining](https://docs.hopsworks.ai/latest/setup_installation/admin/roleChaining/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/roleChaining/index.md))
 - [Private CA Trust](https://docs.hopsworks.ai/latest/setup_installation/admin/private_ca/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/private_ca/index.md))
@@ -378,6 +380,7 @@
 - [HopsFS DataNode Drain](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_datanode_drain/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_datanode_drain/index.md))
 - [HopsFS CSI Driver](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_csi/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/hopsfs_csi/index.md))
 - [Dedicated Node Pools](https://docs.hopsworks.ai/latest/setup_installation/admin/node_pools/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/node_pools/index.md))
+- [Compute Allocation](https://docs.hopsworks.ai/latest/setup_installation/admin/compute_allocation/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/compute_allocation/index.md))
 - [Private Registries and Air Gap](https://docs.hopsworks.ai/latest/setup_installation/admin/private_registry/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/private_registry/index.md))
 - [Shared Load Balancers on AWS](https://docs.hopsworks.ai/latest/setup_installation/admin/shared_load_balancers/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/shared_load_balancers/index.md))
 - [Satellite Clusters](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_clusters/) ([md](https://docs.hopsworks.ai/latest/setup_installation/admin/satellite_clusters/index.md))
