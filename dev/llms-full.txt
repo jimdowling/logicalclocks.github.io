@@ -6872,6 +6872,21 @@ While calling the [Feature View](../../../concepts/fs/feature_view/fv_overview.m
 
 For a detailed walkthrough on managing and utilizing training data, refer to the [training data guide](../feature_view/training-data.md).
 
+## Deleting a Data Source
+
+Deleting a data source also deletes every feature group that uses it.
+By default, the offline data those feature groups store on an S3, GCS or Glue data source is deleted with them.
+To keep that data, tick **Keep the data its feature groups store on it** in the delete dialog, or pass `--keep-data` on the command line:
+
+```bash
+hops datasource delete <name> --keep-data
+```
+
+Keeping the data needs Hopsworks 5.3 or later.
+Feature groups whose offline data is stored in Hopsworks, such as ones a dltHub job ingests from the data source, are deleted with their data either way.
+A feature group that a feature view uses stops the deletion, but other feature groups of the data source can already be deleted by then, while the data source stays.
+To avoid that partial deletion, delete such feature groups first, as [How to delete a Feature Group][how-to-delete-a-feature-group] describes, with `delete_data=False` to keep their data.
+
 ## Next Steps
 
 We have gone through the basic use cases of a data source.
@@ -7516,6 +7531,8 @@ These guides cover creating one, keeping its data correct, and managing it over 
   Expire rows after a retention period.
 - [Deprecate](deprecation.md)
   Mark a group as retired without deleting it.
+- [Delete][how-to-delete-a-feature-group]
+  Delete a group, optionally keeping its data on the data source.
 
 </div>
 
@@ -9216,6 +9233,114 @@ Finally, click the `...` button at the top right and select `Deprecate`.
 </p>
 
 The Feature group can be de-deprecated by selecting the `Undeprecate` option on a deprecated feature group.
+
+================================================================================
+# Delete
+Source: https://docs.hopsworks.ai/latest/user_guides/fs/feature_group/delete/
+
+# How to delete a Feature Group
+
+## Introduction
+
+Deleting a feature group removes this version of it from Hopsworks: its metadata, online data, commits, statistics, validation reports and the jobs that write to it.
+Its Kafka topic is deleted too, unless it is the project's shared topic, or another feature group or a model deployment uses it.
+By default the offline data of a cached or stream feature group is deleted too, whether Hopsworks stores it or it sits on an S3, GCS or Glue data source.
+A feature group on such a data source can keep that data instead, for example when the bucket holds data you manage outside Hopsworks.
+An external feature group only reads its data source, so deleting it never deletes the data there.
+
+In this guide you will learn how to delete a feature group, showing examples in Hopsworks APIs as well as the user interface.
+
+## Prerequisites
+
+Before you begin this guide it is expected that there is an existing feature group in your project.
+You can familiarize yourself with [the creation of a feature group][create-feature-group] in the user guide.
+
+## Delete using the Hopsworks APIs
+
+### Retrieve the feature group
+
+To delete a feature group using the Hopsworks APIs you need to provide a [Feature Group][features-and-feature-groups].
+
+=== "Python"
+
+    ```python
+    fg = fs.get_feature_group(
+        name="feature_group_name", version=feature_group_version
+    )
+    ```
+
+### Delete the feature group
+
+=== "Python"
+
+    ```python
+    fg.delete()
+    ```
+
+A feature group that a feature view uses cannot be deleted, since the feature view would stop working.
+Pass `force=True` to delete it anyway and leave the feature views in place, or `delete_feature_views=True` to delete those feature views first, along with their training data.
+
+### Keep the data on the data source
+
+=== "Python"
+
+    ```python
+    fg.delete(delete_data=False)
+    ```
+
+With `delete_data=False`, the objects under the feature group's path on its S3, GCS or Glue data source stay in the bucket, and so does its Glue table.
+Everything else is deleted as with `fg.delete()`.
+
+A feature group whose offline data is stored in Hopsworks cannot keep it, so the deletion fails.
+Keeping the data needs Hopsworks 5.3 or later; on an older cluster the call fails and deletes nothing.
+
+From the command line, `hops fg delete <name> --version <version> --keep-data` does the same.
+
+### Recreate a feature group on the kept data
+
+A feature group created later at the same table location, with the original table format, schema, primary key, event time and partition key, reads and writes the kept table.
+An upsert matches rows on the primary key, event time and partition key, so changing any of them changes which kept rows it updates.
+A Hudi table also needs the original name, version and `hudi_precombine_key`, since Hudi refuses a write whose table name or precombine field differs from the ones the table was created with.
+On S3 or GCS, the same name and version reach that location only when the original feature group used the default path; otherwise pass the original `path`.
+On Glue, the location of an existing catalog table takes precedence over the path, so the same database and table name reach it.
+
+!!! warning "Hopsworks metadata is not restored"
+
+    The recreated feature group starts without commit history, statistics or online data.
+    `commit_details()` is empty, and `as_of` and incremental reads fail until an insert registers a commit, because Hopsworks resolves them against its own commits.
+    The Delta or Iceberg history stays in the table, so a later incremental read can span changes made before the recreate.
+
+`insert()` upserts into the kept table by default.
+`operation="insert"` appends to it instead, except on a stream feature group written from Python, whose client does not pass `operation` on to the materialization job.
+`insert(overwrite=True)` deletes the kept table and its history before writing.
+
+To start with an empty table instead, give the new feature group an unused `path` on S3 or GCS.
+On Glue, give it another table name and either no `path` or an unused one, since a `path` you pass is used when the catalog has no table of that name.
+
+!!! api "API reference"
+
+    - <code class="doc-symbol doc-symbol-method"></code> [`FeatureStore.get_feature_group`][hsfs.feature_store.FeatureStore.get_feature_group]
+    - <code class="doc-symbol doc-symbol-class"></code> [`FeatureGroup`][hsfs.feature_group.FeatureGroup]
+        - <code class="doc-symbol doc-symbol-method"></code> [`delete`][hsfs.feature_group.FeatureGroup.delete]
+
+    <a class="hops-api-cta" href="../../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+## Delete using the UI
+
+Navigate to the `Catalog` section of the project sidebar, select the feature group and the version to delete, and click the delete icon in the top right corner.
+Type `confirm` in the dialog to enable the delete button.
+
+The dialog offers the options of the API:
+
+- **Force delete** deletes the feature group even though feature views use it.
+- **Cascade delete** deletes those feature views first, along with their training data.
+- **Keep data on** the data source keeps the offline data in the bucket.
+  It is shown only for a feature group that stores its offline data on an S3, GCS or Glue data source.
+
+## Delete a data source
+
+Deleting a data source deletes the feature groups that use it.
+[Deleting a Data Source][deleting-a-data-source] describes how to keep their data.
 
 ================================================================================
 # Data Types and Schema management
@@ -39394,6 +39519,7 @@ print(reply.text)
 The entry is a `.py` file, or a directory with a `pyproject.toml` that is built as a package.
 `deploy_agent` creates the agent on the first call and updates it on the next ones.
 It leaves the agent's running state alone, so after changing the code call `agent.restart()` to roll a running agent onto it.
+An agent built on `AgentApp` with no stored memory policy is given one with every tier on, see [Agent Memory][agent-memory]; pass `memory=False` to deploy it without.
 `requirements` are installed into `environment`, a Python environment of the project that is created when it does not exist yet.
 
 The same lifecycle from the terminal:
@@ -40995,6 +41121,39 @@ This guide assumes an agent that speaks the chat contract, see [the chat contrac
 
 ## Turning memory on
 
+### By default
+
+An agent built on `AgentApp` has memory without anyone turning it on.
+When `deploy_agent` is called without `memory=` on an agent that has no stored policy, it gives the deployment one with every tier on: working memory, semantic memory, and episodic memory with semantic search.
+
+Short-term memory is folded by the model provider the agent already uses, so no second key is needed:
+
+- `openai_agents` agents fold with OpenAI, and `claude_agents` agents with Anthropic.
+- Other agents fold with OpenAI or Anthropic when their source imports exactly one of them.
+- Otherwise no summarizer is set and the turns stay verbatim.
+
+A summarizer is never guessed when the source sends its model calls elsewhere: a client given its own `base_url`, Azure, Bedrock, Vertex or LiteLLM, client arguments unpacked from a variable, or a module that cannot be read.
+A summary carries the conversation, so it goes only where the agent's own calls go; name the summarizer in the policy for such an agent, as shown below.
+An agent deployed from Git is not read, so it gets the default only when `chat_config="hopsworks"` is passed, and without a summarizer.
+
+A stored policy is kept when the agent is deployed again, a switched-off one included.
+
+```python
+import hopsworks
+
+
+project = hopsworks.login()
+ms = project.get_model_serving()
+
+# replace the stored policy with the default
+ms.deploy_agent(entry="my_agent.py", name="support_agent", memory=True)
+
+# deploy without memory
+ms.deploy_agent(entry="my_agent.py", name="support_agent", memory=False)
+```
+
+`hops agent create` has no option for the memory policy, since its `--memory` is the memory limit of the pod in MB; use the Python SDK or the deployment form to change it.
+
 ### From the deployment
 
 A deployment carries a memory policy, set in its form and injected into the agent as `AGENT_MEMORY_CONFIG`.
@@ -41031,9 +41190,37 @@ To keep earlier conversations out of an answer altogether, leave the `search` to
 
 A policy that cannot be honoured in full degrades to the part that can be, and says so in the deployment log, rather than refusing to start.
 
+To fold with a model behind an endpoint of your own, or with an LLM served in the same project, name it:
+
+```python
+from hsml.deployment_memory_config import DeploymentMemoryConfig
+
+ms.deploy_agent(
+    entry="my_agent.py",
+    name="support_agent",
+    memory=DeploymentMemoryConfig(
+        summarize={
+            "provider": "openai",
+            "base_url": "http://vllm.default:8000/v1",
+            "model": "llama-3.1-8b",
+        },
+    ),
+)
+
+# or an LLM deployed in this project, which needs no key
+ms.deploy_agent(
+    entry="my_agent.py",
+    name="support_agent",
+    memory=DeploymentMemoryConfig(
+        summarize={"provider": "hopsworks", "deployment": "my-llm"}
+    ),
+)
+```
+
 ### In code
 
-An agent can configure its own store instead, which is what you want when the agent is developed outside Hopsworks or needs a summarizer the form does not offer.
+An agent can configure its own store instead, which is what you want when the agent is developed outside Hopsworks or needs an option the policy has no field for, such as a custom embedder or vector store.
+Prefer the deployment's policy otherwise: it is the one switch the form, `memory=True` and `memory=False` act on.
 
 ```python
 from hopsworks_agents.protocol import AgentApp, ManagedMemoryService, openai_summarizer
@@ -41049,14 +41236,16 @@ agent_app = AgentApp(
 ```
 
 **Code wins.** The deployment's policy is applied only when the agent passed no `memory=` of its own, and an explicit `memory=None` stays off however the deployment is configured.
+So an agent that builds its own store keeps recording after `deploy_agent(memory=False)`; pass `memory=None` to `AgentApp` to make it stateless.
 The manifest reports which it was under `capabilities.custom.hopsworks.memory.source`, as `code` or `deployment`.
 
 Inside a deployment `ManagedMemoryService()` needs no arguments: the project database URL comes from the platform-injected environment and the table names are derived from the deployment id.
 Outside one, pass any SQLAlchemy URL and install the extra, `pip install 'hopsworks[agents-memory]'`.
 
 !!! warning "Do not keep two sources of truth"
-    If your framework already persists conversation state, such as a LangGraph checkpointer or a LlamaIndex chat store, key it by `conversation_id` and leave `memory=` off.
-    Two stores holding the same history diverge, and the one the model reads is the one that decides what the agent knows.
+    A framework that persists conversation state itself, such as a LangGraph checkpointer or a LlamaIndex chat store, usually keeps it in the process, which a restart or a scale to zero loses.
+    Read the conversation from `ctx.history` instead and give the framework no thread id it holds history for, or the model reads every turn twice.
+    If you keep the framework's own store, deploy with `memory=False`: two stores holding the same history diverge, and the one the model reads is the one that decides what the agent knows.
 
 ## Reading memory in a handler
 
