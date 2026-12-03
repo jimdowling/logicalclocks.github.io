@@ -904,6 +904,12 @@ A page the policy breaks shows a `Content-Security-Policy` error in the browser 
 
 Pages are no longer served from the browser's offline cache, so a page needs the cluster to be reachable.
 
+### Jupyter servers { #upgrade-53-jupyter-servers }
+
+Because of a security fix, stop the Jupyter servers that are running when you upgrade: a server keeps the settings it started with until it is stopped.
+In Jupyter kernels and terminals, the notebook root is in `JUPYTER_SERVER_ROOT`.
+A custom `hopsworks.variables.jupyter_shell_command`, or a script, that reads `JUPYTER_DATA_DIR` for it should read `JUPYTER_SERVER_ROOT` instead.
+
 ### Istio 1.31 { #upgrade-istio-131 }
 
 Istio moves from 1.30 to 1.31.
