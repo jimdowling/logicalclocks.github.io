@@ -13,7 +13,7 @@ The commands assume Hopsworks is installed in the `hopsworks` namespace.
 | ------- | ---------- | ----------------- |
 | [5.0.x to 5.1.x][upgrade-50-to-51] | 1.3.x to 2.19.x | Kubernetes 1.34 or later before the upgrade, a first Helm 4 upgrade, and from 5.0.13 or earlier to 5.1.2 or later [the Trino query history][upgrade-trino-query-history]. |
 | [5.1.x to 5.2.x][upgrade-51-to-52] | 2.19.x to 3.8.0: upgrade to 5.2.1 or later | The index pass, Kafka moves to KRaft, KEDA, Kubernetes 1.37 only afterwards, Trino, from 5.2.2 [OnlineFS and the schema migrations][upgrade-changes-from-522], from 5.2.3 with your own image registry [the Envoy image of Python apps][upgrade-changes-from-523], and from 5.2.5 [Istio 1.30][upgrade-istio-130]. |
-| [5.2.x to 5.3.x][upgrade-52-to-53] | stays on 3.8.0 | [Additional prerequisites][upgrade-additional-prerequisites], with applications or tools that run SQL on the RonDB SQL nodes [local storage engines refused][upgrade-serving-storage-engines], [Strimzi 1.3][upgrade-strimzi-13] with central before its satellites, ICEBERG feature groups in Trino, the Filebeat registry, with your own pipelines, outputs or plugins [Logstash 9][upgrade-logstash-9], the memory of the OTLP sidecar of agent deployments, [Ray clusters][upgrade-ray-clusters], with your own Grafana settings [Grafana sign-in][upgrade-grafana-sign-in], from 5.2.5 or later [Istio 1.31][upgrade-istio-131], [Envoy Gateway][upgrade-envoy-gateway] and [LLM Gateway][upgrade-llm-gateway] when turned on, [Knative mode deprecated][upgrade-knative-mode-deprecated], with an external Kafka [the topics Hopsworks creates and deletes on it][upgrade-byok-topics], [notification topics and shared feature stores][upgrade-notification-topics], [the statistics settings][upgrade-statistics-defaults], from 5.2.0 [the subset shares in Trino][upgrade-trino-subset-shares] and the OpenSearch security configuration, and from 5.2.0 or 5.2.1 [OnlineFS and the schema migrations][upgrade-changes-from-522]. |
+| [5.2.x to 5.3.x][upgrade-52-to-53] | stays on 3.8.0 | [Additional prerequisites][upgrade-additional-prerequisites], with applications or tools that run SQL on the RonDB SQL nodes [local storage engines refused][upgrade-serving-storage-engines], [Strimzi 1.3][upgrade-strimzi-13] with central before its satellites, ICEBERG feature groups in Trino, the Filebeat registry, with your own pipelines, outputs or plugins [Logstash 9][upgrade-logstash-9], the memory of the OTLP sidecar of agent deployments, [Ray clusters][upgrade-ray-clusters], [running Jupyter servers][upgrade-53-jupyter-servers], with your own Grafana settings [Grafana sign-in][upgrade-grafana-sign-in], from 5.2.5 or later [Istio 1.31][upgrade-istio-131], [Envoy Gateway][upgrade-envoy-gateway] and [LLM Gateway][upgrade-llm-gateway] when turned on, [Knative mode deprecated][upgrade-knative-mode-deprecated], with an external Kafka [the topics Hopsworks creates and deletes on it][upgrade-byok-topics], [notification topics and shared feature stores][upgrade-notification-topics], [the statistics settings][upgrade-statistics-defaults], from 5.2.0 [the subset shares in Trino][upgrade-trino-subset-shares] and the OpenSearch security configuration, and from 5.2.0 or 5.2.1 [OnlineFS and the schema migrations][upgrade-changes-from-522]. |
 
 ## Before every upgrade { #upgrade-before-every-upgrade }
 
@@ -217,6 +217,24 @@ To recover a cluster in that state, contact Hopsworks support.
 OpenSearch stays on 3.8.0.
 An upgrade from 5.2.0 or 5.2.1 also gets the [changes from 5.2.2][upgrade-changes-from-522].
 An upgrade from 5.2.0 also crosses two changes of 5.2.1, described under 5.1.x to 5.2.x: [Feature groups shared with a subset of their features][upgrade-trino-subset-shares], and the OpenSearch [Security configuration][opensearch-security-configuration], which addresses a vulnerability.
+
+### Consul ACL initialization with ArgoCD 3.6.4 { #upgrade-53-consul-argocd-diff }
+
+With server-side diff enabled, a completed `consul-server-acl-init` Job can block an upgrade that changes its image or another immutable pod-template field.
+ArgoCD 3.6.4 enables server-side diff when the Application uses `ServerSideApply=true`.
+The Application reports `ComparisonError` with `spec.template` and `field is immutable` before the upgrade hook runs.
+
+When upgrading to a chart that includes the Consul ACL-init repair hook, set this annotation on the Hopsworks ArgoCD Application before advancing its target revision:
+
+```yaml
+metadata:
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=false
+```
+
+Preserve any other comma-separated compare options and keep your existing sync options, including `ServerSideApply=true`.
+If the upgrade is already blocked on this error, apply the annotation and request a hard refresh of the Application.
+Once the target Job has completed and the Application is Synced and Healthy, you can restore its previous comparison setting.
 
 ### Additional upgrade prerequisites { #upgrade-additional-prerequisites }
 
@@ -829,6 +847,24 @@ kubectl exec mysqlds-0 -n "$NAMESPACE" -c mysqld -- sh -c \
 
 [Kafka offsets][onlinefs-offsets-admin] in `Cluster Settings` → `OnlineFS` then shows the moved offsets as the current offset of each partition.
 
+### Jupyter terminals and settings { #upgrade-53-jupyter-settings }
+
+From 5.3, on Jupyter servers that mount HopsFS, a JupyterLab terminal starts in the user's home directory in the project, `/hopsfs/Users/<username>`, instead of the project root, `/hopsfs`.
+The upgrade sets the new default of `hopsworks.variables.jupyter_shell_command`.
+If your values set `hopsworks.variables.jupyter_shell_command`, your command is kept, and terminals start where it says.
+
+JupyterLab settings, plugin choices and layout now persist in `Users/<username>/.jupyter` in each project, as described in [Customize Jupyter][jupyterlab-settings].
+This applies to Jupyter servers that mount HopsFS and run on an environment built on a 5.3 base image.
+The Helm chart mounts HopsFS unless `hopsworks.hopsfsMount.enabled` is `false`.
+With the HDFS contents manager, settings last for one server session.
+Environments built on an earlier base image keep their settings for one session, as before, until they are rebuilt.
+
+### Jupyter servers { #upgrade-53-jupyter-servers }
+
+Because of a security fix, stop the Jupyter servers that are running when you upgrade: a server keeps the settings it started with until it is stopped.
+In Jupyter kernels and terminals, the notebook root is in `JUPYTER_SERVER_ROOT`.
+A custom `hopsworks.variables.jupyter_shell_command`, or a script, that reads `JUPYTER_DATA_DIR` for it should read `JUPYTER_SERVER_ROOT` instead.
+
 ### Search index rebuild { #upgrade-53-search-reindex }
 
 After the upgrade, the `post-upgrade-opensearch-reindex-job` hook indexes the existing data sources, which 5.3 adds to search, and datasets, which a cluster upgraded from 5.1 may lack, without emptying the index.
@@ -855,6 +891,19 @@ Before enabling, as listed under [How to enable it][llm-gateway-enable]:
 Enable with one `helm upgrade`: no predictive pod, Knative pod or `kserve-ingress-gateway` pod restarts, and the AI Gateway's Envoy pods roll once when the first route attaches.
 Data Owners can then turn the LLM Gateway off per project and per deployment, both on by default.
 Disable with one upgrade with `aiGateway.enabled: false`, as described under [Turn it off][llm-gateway-disable], which also lists what a `helm rollback` leaves behind and how to remove it.
+
+### Platform Intelligence uses the LLM Gateway { #upgrade-platform-intelligence }
+
+[Platform Intelligence][llm-gateway-platform-intelligence] calls a model of the LLM Gateway, which holds the provider's key.
+The upgrade deletes the variables `platform_intelligence_llm_api_key` and `platform_intelligence_llm_base_url`, and the chart ignores the Helm values of the same names.
+It also empties `platform_intelligence_llm_model` when it holds the former default, `gpt-5.4-mini`.
+Platform Intelligence stays off after the upgrade until an administrator:
+
+1. Enables the LLM Gateway, as described under [How to enable it][llm-gateway-enable].
+2. Registers the provider as an [external provider][llm-gateway-external-providers], with its key, and gives its model to the projects that use Platform Intelligence.
+3. Sets `platform_intelligence_llm_model` to the model's `<provider>/<model>` name, in the cluster configuration or in `hopsworks.variables.platform_intelligence_llm_model`.
+
+Remove `platform_intelligence_llm_api_key` from your values files: the chart no longer uses it, and Helm keeps the values of every release.
 
 ### vLLM image versions { #upgrade-vllm-image-versions }
 
