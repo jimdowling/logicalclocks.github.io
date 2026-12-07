@@ -221,6 +221,10 @@
          <lastmod>2026-12-07</lastmod>
     </url>
     <url>
+         <loc>https://docs.hopsworks.ai/latest/setup_installation/admin/github_copilot/</loc>
+         <lastmod>2026-12-07</lastmod>
+    </url>
+    <url>
          <loc>https://docs.hopsworks.ai/latest/setup_installation/admin/helm4/</loc>
          <lastmod>2026-12-07</lastmod>
     </url>
@@ -606,6 +610,10 @@
     </url>
     <url>
          <loc>https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/</loc>
+         <lastmod>2026-12-07</lastmod>
+    </url>
+    <url>
+         <loc>https://docs.hopsworks.ai/latest/user_guides/agents/evaluation/multimodal/</loc>
          <lastmod>2026-12-07</lastmod>
     </url>
     <url>
