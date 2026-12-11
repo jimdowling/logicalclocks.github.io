@@ -397,7 +397,8 @@ A project can hold several ontology systems, and each one builds:
 | Part | Name |
 | --- | --- |
 | Python environment | `python-agent-pipeline` when its image ships the ontology app at the commit the build pins; otherwise `ontology-<commit>`, a clone of it with the app installed, where `<commit>` is the first 8 characters of that commit |
-| App: the HTTP API, the web UI and the chat | `<name>`, a custom app in that environment |
+| App: the HTTP API, the web UI and the chat's answers | `<name>`, a custom app in that environment |
+| Chat agent: an agent deployment that serves the chat, with its chat app | `<name without hyphens>agent`, in that environment, and `<agent>_chat`, whose page is in `Resources/chat-apps/<agent>_chat` ([The chat's conversation][the-chats-conversation]) |
 | The ontology: a relate graph store, with the generations of it that the store keeps | `checkpoint-<id>` directories in `relate/graph/`, in the system's directory |
 | The ontology's vectors: a relate store derived from the graph, which the chat and the search read | `checkpoint-<id>` directories in `relate/vectors/`, in the system's directory |
 | The project's copy of the ontology, which every member reads | a `checkpoint-<generation>-v<version>-<id>` directory in `Resources/ontology/<name>/graph/` |
@@ -1187,6 +1188,13 @@ Only a count has a number to draw: asked for as a chart, in the question or late
 
 #### The chat's conversation
 
+The **Chat** page is the chat of the system's agent, an [agent deployment][share-an-agent-through-a-chat-app] the build creates beside the app.
+The agent keeps each member's conversations, listed beside the chat, so a conversation left and opened again continues where it stopped.
+It runs no model of its own: for each question it asks the app, which plans and answers it, and shows the app's steps as they are taken.
+Under a reply, **Good response** records the thumbs up at once and **Bad response** opens a form for what was wrong and the answer it should have given; both are recorded with the turn's trace, which a Data owner or Data scientist reads on the agent's page under **Deployments**.
+A question a new conversation offers, one of the questions the ontology suggested, is answered by its saved query without a plan, and is a turn of the conversation like any other, so the next question can change it or ask about its result.
+While the agent or its chat app is not running, the **Chat** page is the app's own chat, which answers the same way and records no trace or feedback.
+
 A question is planned with its conversation's last turns: each earlier question, its answer, its semantic query and the rows it showed, up to five turns, eight rows a turn and 8,000 characters, the oldest left out first.
 So a follow-up such as "by month", "only 2025", "top 5 instead" or "and for Georgia?" changes the earlier query rather than starting a new one, and a new question that names no earlier turn does not inherit its filters.
 
@@ -1520,7 +1528,7 @@ A Data owner moves such a system to the environment of its pin:
 
 **Delete** on the system's page, or `hops factory system delete <name> --assets`, deletes what the system created, as its `system.yaml` records it; it needs a Data owner, and it lists every step before it asks for confirmation:
 
-- the app, with its tables, and the jobs;
+- the app, with its tables, the jobs, and the chat agent, with its chat app and that app's folder, `Resources/chat-apps/<agent>_chat`;
 - the documents feature groups, `<name_>_documents`, `<name_>_passages` and `<name_>_document_pages`, which `system.yaml` records under `documents.writes`;
 - the semantic project, found by the id `system.yaml` records and deleted only while the project of that name still has that id and root; the definitions members wrote under its root are listed before the confirmation and deleted with it; an adopted semantic project, recorded with `created: false`, is kept;
 - the Trino catalogs and the mounted feature groups the system created, those with `created: true`, and never those it found; with a catalog, its connection secret when it is yours, and otherwise the command names the member whose secret it is, who deletes it in their account's secrets;
