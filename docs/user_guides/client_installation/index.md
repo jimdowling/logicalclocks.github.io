@@ -684,7 +684,7 @@ Embedding the passages is most of a first run's time, at these rates:
 | --- | --- | --- | --- |
 | On CPU in the job, the default, on its 2 cores | 1.5 | 11 minutes | 2 hours |
 | On a Python deployment of the project, per instance | 1.5 | 11 minutes | 2 hours |
-| On the LLM gateway, or an endpoint of your own | 100 | 10 seconds | 2 minutes |
+| On the LLM gateway | 100 | 10 seconds | 2 minutes |
 
 The build estimates the passages from the files' sizes, a passage per 720 bytes of text, per 24 KB of PDF and per 150 KB of PowerPoint, and says how long the first run takes; the job reports its own estimate, from the passages it split, beside the time it took.
 For a large set of documents choose, before the build, **Embedding model** on a Python deployment, which adds instances, up to four, or a model on the LLM gateway: the first run creates `<name_>_passages` with the embedding model's dimension.
