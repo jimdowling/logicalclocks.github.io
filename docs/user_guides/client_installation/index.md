@@ -138,6 +138,7 @@ Its `debitcard-example` generates a year of synthetic debit card authorisations,
 The help desk agent answers from documents you upload to `Resources/helpdesk-docs` (PDF, text, Markdown, Word or OpenDocument), which a job cuts into passages and embeds with a sentence-transformers model downloaded into the Model Registry, and from the customer's recent events; it is a LangGraph agent deployment with a JavaScript chat app.
 For an agentic system, `hops factory run ml-agent` asks which model of the project's [LLM gateway][llm-gateway] the agent calls: the project's default model, or one of the models that serve the chat API.
 The agent deployment is created with that model and calls the gateway with its own credentials, so no API key is asked for or saved.
+A Terminal that was running before Hopsworks was upgraded still has the earlier `hops` CLI, which ignores the model picked and asks for an LLM endpoint and API key instead: restart the Terminal before you start the `ml-agent` or `ontology` factory.
 The answers are written to `<slug>/system.yaml` in the current directory, and what they leave out, such as where the code goes, is asked next.
 
 A new data source is created with `hops datasource create`, and its password or key is read without echo and passed to it in an environment variable, so it never appears on the command line or in `system.yaml`.
