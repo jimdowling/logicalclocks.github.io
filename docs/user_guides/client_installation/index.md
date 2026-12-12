@@ -455,6 +455,7 @@ The vectors store holds the text each object was embedded as, the columns' sampl
 - **A cluster without internet access, for models the project runs itself**: each such model, the embedding model on CPU among them, must already be in the project's Model Registry, as [Models from the Model Registry][ontology-models-from-the-model-registry] says.
   In an [air-gapped install][private-registry] the LLM gateway, the default for both LLMs, serves models hosted in Hopsworks, an embedding model among them.
 - **`hopsable_proxy_enabled`, for the CLI and MCP**: `hops ontology` and the MCP tools reach the app with a proxy token, which Hopsworks mints only when the cluster variable `hopsable_proxy_enabled` is `true` (`hopsworks.variables.hopsable_proxy_enabled` in the Helm values, `false` by default); otherwise it refuses the token with error code `120012`.
+  The build, the app and its chat need none of it: on such a cluster the build reads the graph from the project's copy, as `hops ontology checkpoint` then does, and asks its verification questions through the chat agent.
   The app's pages in Hopsworks do not need it.
 - **Your home folder**: build the system in your home folder, which no other member can read: keep the form's **Location** on **My home folder**, or run `hops factory run ontology` in it from the CLI.
   The graph store and the vectors store in the system's directory hold the columns' sample values, which a shared folder, such as one in `Resources`, shows to every member who can read it.
