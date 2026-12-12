@@ -12,7 +12,11 @@ The following sources are available:
 - HubSpot
 - Pipedrive
 - Salesforce
+- ServiceNow
 - Shopify
+- Slack
+- Stripe
+- Zendesk
 
 In this guide, you will configure a Data Source in Hopsworks by saving the credentials required by the selected source.
 
@@ -28,6 +32,9 @@ Before you begin, make sure you have:
 - Read credentials for the external system you want to connect.
 - Any source-specific identifiers required by that system, such as account, customer, property, or domain identifiers.
 - For Google Ads and Google Analytics, a service account JSON keyfile that can be uploaded to the Hopsworks project.
+
+These sources are ingested into feature groups; they cannot be mounted as external feature groups.
+Each ingestion run reads the selected resource in full.
 
 ## Creation in the UI
 
@@ -140,6 +147,25 @@ Required fields:
   <figcaption>Salesforce data source form</figcaption>
 </figure>
 
+#### ServiceNow
+
+Required fields:
+
+- **Instance**: the instance name, such as `dev12345`, its host, or an `https://` URL.
+- **Authentication**, and the fields of the chosen method.
+
+The authentication methods take these fields:
+
+- **Basic**: **Username** and **Password**.
+  If the instance restricts basic authentication, the user needs the `snc_basic_auth_api_access` role.
+- **OAuth client credentials**: **Client ID** and **Client Secret** of an OAuth application registry entry.
+  The instance must allow the client credentials grant (Washington DC release or later, with `glide.oauth.inbound.client.credential.grant_type.enabled` set to `true`).
+- **OAuth password grant**: **Client ID**, **Client Secret**, **Username** and **Password**.
+- **API key**: a REST **API key** (Washington DC release or later).
+
+The resources list the most common tables, such as `incident`, `change_request` and `sys_user`.
+From the Python library or the `hops` CLI, any other table can be ingested by its name, such as a custom `u_` table.
+
 #### Shopify
 
 Required fields:
@@ -153,6 +179,35 @@ Required fields:
   ![Shopify Data Source](../../../../assets/images/guides/fs/data_source/crm_sales_analytics_shopify.png)
   <figcaption>Shopify data source form</figcaption>
 </figure>
+
+#### Slack
+
+Required fields:
+
+- **Token**: a bot token (`xoxb-`) or a user token (`xoxp-`) with the `channels:read`, `channels:history` and `users:read` scopes.
+
+Optional fields:
+
+- **Channels**: comma-separated channel names or IDs whose messages are loaded.
+  Left empty, every public channel the token can read is loaded.
+  A bot token reads only the channels it was added to, so with a bot token list those channels.
+
+The resources are `channels`, `users`, `messages` and `replies`; messages of all selected channels go to one feature group.
+
+#### Stripe
+
+Required fields:
+
+- **Secret key**: a secret key, or a restricted key with read access to the resources you ingest.
+
+#### Zendesk
+
+Required fields:
+
+- **Subdomain**: the `<subdomain>` of `<subdomain>.zendesk.com`.
+- **Authentication**: **API token**, with the **Email** of the agent the token belongs to and the **API token**, or **OAuth token**, with an OAuth access token.
+
+The `tickets` resource keeps ticket custom fields in its `custom_fields` column, so adding a field in Zendesk does not change the schema of the feature group.
 
 ### Step 4: Save the credentials
 
