@@ -192,7 +192,7 @@ Optional fields:
   Left empty, every public channel the token can read is loaded.
   A bot token reads only the channels it was added to, so with a bot token list those channels.
 
-The resources are `channels`, `users`, `messages` and `replies`; messages of all selected channels go to one feature group.
+The resources are `channels`, `users` and `messages`; messages of all selected channels go to one feature group.
 
 #### Stripe
 
