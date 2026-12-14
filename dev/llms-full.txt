@@ -3942,6 +3942,14 @@ Cloud agnostic storage systems:
 
     [:octicons-arrow-right-24: Configure](creation/crm_sales_analytics.md)
 
+- :simple-googlesheets:{ .lg .middle style="color:#34A853" } **Google Sheets**
+
+    ---
+
+    Copy the tabs of a Google spreadsheet into feature groups with a service account.
+
+    [:octicons-arrow-right-24: Configure][data-source-google-sheets]
+
 - :simple-gmail:{ .lg .middle style="color:#EA4335" } **Gmail**
 
     ---
@@ -6338,6 +6346,194 @@ The ingestion job supports full loads and incremental loads.
 For an incremental load, the remote query only returns rows whose cursor column is at least the last value the previous run loaded.
 
 ================================================================================
+# Google Sheets
+Source: https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/google_sheets/
+
+# How-To set up a Google Sheets Data Source { #data-source-google-sheets }
+
+## Introduction
+
+A Google Sheets data source reads the tabs of a Google spreadsheet with a Google Cloud service account.
+It holds the path of the service account's JSON key file in the project and, optionally, the ID of one spreadsheet.
+
+A spreadsheet tab is not mounted as an external feature group.
+A [dltHub ingestion job][ingest-data-with-dlthub] copies each tab you select into its own managed feature group, on demand or on a schedule.
+
+## Prerequisites
+
+You need a Google Cloud service account that can read the spreadsheet, and its JSON key.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), enable the [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) in a Google Cloud project.
+2. Under `IAM & Admin` > `Service accounts`, create a service account in that project.
+    It needs no IAM role.
+3. Under the service account's `Keys` tab, add a key of type JSON and download it.
+4. In Google Sheets, share the spreadsheet with the service account's email address, such as `sheets-reader@my-project.iam.gserviceaccount.com`, as a `Viewer`.
+    Hopsworks only reads the spreadsheet, with the `https://www.googleapis.com/auth/spreadsheets.readonly` scope.
+5. Note the **spreadsheet ID**, the part of the spreadsheet's URL between `/d/` and the next `/`.
+    In `https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit`, the ID is `1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms`.
+
+The ingestion job takes the first row of a tab as the column names, so give every tab you ingest a header row.
+See the [dltHub Google Sheets documentation](https://dlthub.com/docs/dlt-ecosystem/verified-sources/google_sheets) for how the cells are read.
+
+!!! warning "Keep the key file in the project"
+    The data source stores the path of the key file, not its contents.
+    Hopsworks reads the file every time it lists the tabs, fetches a schema or runs an ingestion job, so do not move or delete the file while the data source is in use.
+    Anyone who can read the file can read every spreadsheet shared with the service account.
+
+## Creation in the UI
+
+### Step 1: Set up new Data Source
+
+Head to the `Data Sources` view on Hopsworks and click `New data source`.
+The `Add a data source` catalog opens below.
+Pick the `Google Sheets` card under `API & SaaS` to open the creation form.
+
+<figure markdown>
+  ![Data Source Creation](../../../../assets/images/guides/fs/data_source/data_source_overview.png)
+  <figcaption>The Data Source View in the User Interface</figcaption>
+</figure>
+
+### Step 2: Enter the key file and the spreadsheet
+
+Start by giving the data source a **name** and an optional **description**.
+
+1. Under **Authentication JSON Keyfile**, pick the key file from the project or upload it.
+    An uploaded key is stored in the `storage_connector_resources` directory of the project's feature store.
+2. Optionally enter the **Spreadsheet Id**.
+    Leave it empty to use the data source for several spreadsheets, and enter the ID for each feature group instead.
+3. Save the data source.
+
+A spreadsheet ID set on the data source applies to all its feature groups: a feature group cannot name another spreadsheet.
+
+## Creation with the Python SDK
+
+Upload the key file to the project first, for example to the `Resources` dataset.
+
+```python
+import hopsworks
+from hsfs.storage_connector import GoogleSheetsConnector
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+project.get_dataset_api().upload("sheets-key.json", "Resources")
+
+sheets = GoogleSheetsConnector(
+    id=None,
+    name="finance_sheets",
+    featurestore_id=fs.id,
+    key_path=f"/Projects/{project.name}/Resources/sheets-key.json",
+    spreadsheet_id="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+)
+sheets.save()
+```
+
+`spreadsheet_id` is optional, as in the UI.
+
+## Creation with the CLI
+
+```bash
+hops datasource create google-sheets finance_sheets \
+    --key-path /Projects/myproject/Resources/sheets-key.json \
+    --spreadsheet-id 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms
+```
+
+`--key-path` is the full HopsFS path of the uploaded key file, and `--spreadsheet-id` is optional.
+
+## Ingest tabs into feature groups
+
+Each feature group copies one tab of the spreadsheet.
+The tab is named by `DataSource.table`, and the spreadsheet by the data source or, when the data source has no spreadsheet ID, by `DataSource.spreadsheet_id`.
+Google Sheets tabs are always copied with a full load: every run replaces the rows of the feature group with the current content of the tab.
+
+### In the UI
+
+1. Open the data source from the `Data Sources` view and continue to the resource selection.
+2. If the data source has no spreadsheet ID, enter the **Spreadsheet Id**.
+3. Click `Discover sheets` to list the tabs of the spreadsheet, and select the tabs to ingest.
+4. For each selected tab, fetch the schema and set the feature group name, the features and the primary key.
+    Hopsworks infers the schema from a small sample of the tab's rows.
+5. Configure the ingestion job as described in [Ingest Data with dltHub][ingest-data-with-dlthub].
+
+When Google refuses the request, the error carries Google's message.
+An HTTP 403 means that the spreadsheet is not shared with the service account, or that the Google Sheets API is not enabled in the service account's Google Cloud project.
+
+### With the Python SDK
+
+`get_tables()` lists the tabs of the data source's spreadsheet, and `get_data()` returns the inferred schema and a preview of one tab.
+
+```python
+import hopsworks
+from hsfs.core.data_source import DataSource
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+sheets = fs.get_data_source("finance_sheets").storage_connector
+for tab in sheets.get_tables():
+    print(tab.table)
+
+fg = fs.create_feature_group(
+    name="budget_actuals",
+    version=1,
+    primary_key=["id"],
+    data_source=DataSource(storage_connector=sheets, table="Q1 Actuals"),
+    sink_enabled=True,
+)
+fg.save()
+fg.sink_job.run()
+```
+
+For a data source without a spreadsheet ID, pass `spreadsheet_id` to the `DataSource`.
+`get_tables()` needs the spreadsheet ID on the data source.
+
+To copy several tabs, create one ingestion job for all of them instead of one job per tab:
+
+```python
+import hopsworks
+from hsfs.core.data_source import DataSource
+
+
+project = hopsworks.login()
+fs = project.get_feature_store()
+
+data_source = fs.get_data_source("finance_sheets")
+sheets = data_source.storage_connector
+job = data_source.new_ingestion_job(name="finance_sheets_ingest", table_parallelism=2)
+
+for tab, name in [("Q1 Actuals", "budget_actuals"), ("Q1 Plan", "budget_plan")]:
+    fs.get_or_create_feature_group(
+        name=name,
+        version=1,
+        primary_key=["id"],
+        data_source=DataSource(storage_connector=sheets, table=tab),
+        sink_enabled=True,
+        sink_job=job,
+    ).save()
+
+job.save()
+job.run()
+```
+
+!!! api "API reference"
+
+    - <code class="doc-symbol doc-symbol-method"></code> [`FeatureStore.get_data_source`][hsfs.feature_store.FeatureStore.get_data_source]
+    - <code class="doc-symbol doc-symbol-class"></code> [`DataSource`][hsfs.core.data_source.DataSource]
+    - <code class="doc-symbol doc-symbol-class"></code> <autoref identifier="hsfs.storage_connector.GoogleSheetsConnector" optional><code>GoogleSheetsConnector</code></autoref>
+
+    <a class="hops-api-cta" href="../../../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+## Disable the data source
+
+An administrator can remove Google Sheets from the data source catalog of the cluster by setting `enable_google_sheets_storage_connectors` to `false` in the cluster configuration.
+
+## Next Steps
+
+Move on to the [usage guide for data sources](../usage.md) to see how you can use your newly created data source.
+
+================================================================================
 # Gmail
 Source: https://docs.hopsworks.ai/latest/user_guides/fs/data_source/creation/gmail/
 
@@ -8320,7 +8516,7 @@ This workflow is especially useful when you want to:
 - Materialize source data inside Hopsworks.
 - Schedule recurring ingestions.
 - Use full-load or incremental ingestion strategies.
-- Build managed feature groups from SQL, CRM, or REST API sources.
+- Build managed feature groups from SQL, CRM, Google Sheets, or REST API sources.
 
 For the full workflow, including schema selection, ingestion job configuration, loading strategies, and REST pagination, see [Ingest Data with dltHub][ingest-data-with-dlthub].
 
@@ -10154,9 +10350,9 @@ This ingestion flow supports multiple data sources:
 - A SQL-like source is ingested from a table or from a SQL query, see [Ingest from a SQL query][ingest-from-a-sql-query].
 - The SQL family currently includes Snowflake, BigQuery, Redshift, generic JDBC (MySQL, PostgreSQL, Oracle, SQL Server), and SAP HANA.
 - A [Hopsworks][data-source-hopsworks] source copies a feature group from another Hopsworks cluster, with full or incremental loads.
-- CRM and REST API sources use the ingestion path only.
+- CRM, [Google Sheets][data-source-google-sheets] and REST API sources use the ingestion path only.
 - Incremental loading is available for SQL and REST API sources.
-- CRM sources currently use full-load ingestion.
+- CRM and Google Sheets sources currently use full-load ingestion.
 - S3, GCS and ADLS object stores are not table sources of this flow; the same job copies their files into a dataset instead, see [Copy files from S3, GCS or ADLS into a dataset][files-ingestion].
 
 ## Step 1: Open the Data Source and start Feature Group creation
@@ -10197,6 +10393,8 @@ An incremental load, or a full load with a source cursor field, wraps the query 
 Each feature group ingested from a query keeps its own progress, so two feature groups can load different queries over the same table independently.
 
 For CRM sources, choose the source resource, click `Fetch Schema` and then configure the feature schema for the new feature group the same way.
+
+For Google Sheets sources, enter the spreadsheet ID if the data source has none, click `Discover sheets`, and select the tabs to ingest; each tab becomes a resource whose schema you fetch like a CRM resource.
 
 For REST API sources, first configure the endpoint before fetching the schema.
 
@@ -10258,10 +10456,10 @@ At this stage you can:
 When you are ready, click `Next: Configure Ingestion Job`.
 
 !!! note
-    `Create External Feature Group` is not supported for CRM and REST connectors.
+    `Create External Feature Group` is not supported for CRM, Google Sheets and REST connectors.
 
 !!! note
-    For CRM and REST sources, schema fetching reads only a small sample of records from the source.
+    For CRM, Google Sheets and REST sources, schema fetching reads only a small sample of records from the source.
     Hopsworks uses this sample to infer the feature-group schema before you create the ingestion job.
 
 ## Step 3: Configure the dltHub ingestion job
@@ -16779,6 +16977,16 @@ news_fg.find_neighbors(model.encode(news_description), k=3)
 news_fg.find_neighbors(model.encode(news_description), k=3, filter=news_fg.newstype == "sports")
 ```
 
+With the Python client of Hopsworks 5.3 or later, `==`, `!=`, `isin` and `like` on a string feature compare the feature's whole value.
+`==`, `!=` and `isin` match the value exactly, including its case.
+`like` matches a part of the value, in the same case, in which `*` stands for any characters and `?` for any one character.
+A filter cannot compare a string feature with `None`.
+A string feature that the index holds only as words is compared by its words instead: `==` matches every row whose value holds the filter's words next to each other in that order, in any case.
+That is the case for a string feature that a feature group was created with before Hopsworks 5.3; a string feature appended to a feature group later usually has its whole value in the index already, and needs nothing.
+Writing the rows into a new version of the feature group, created with Hopsworks 5.3 or later, makes such a feature compare whole values.
+A value longer than 256 characters is not kept whole, in a new version either, and is always compared by its words.
+A filter whose `isin` lists hold more than 256 values in all compares those rows by single words for its longest lists, and the search warns when it does.
+
 To analyze feature values at specific points in time, you can utilize time travel functionality:
 
 ```aidl
@@ -21488,6 +21696,39 @@ A provider can carry several hosts, so add one row per host you need to authenti
 </p>
 
 Click `Save Configuration` to save the configuration.
+
+#### Log in with GitHub instead of a token
+
+For `github.com` you can log in through your browser instead of creating a personal access token.
+The option is on by default; your administrator can turn it off or swap the app it uses (see below).
+
+1. Tick the `GitHub` checkbox and click `Log in with GitHub`.
+2. Hopsworks shows a one-time code.
+   Click `Open GitHub's device page`, which also copies the code, paste the code on the GitHub page and authorize the request.
+   Unless your administrator set up an app of their own, GitHub asks you to authorize `GitHub CLI`: that is the app Hopsworks logs you in with, the same one the Factory's `Login to GitHub` and `gh auth login` use.
+   Enter a code on that page only when you started the login yourself: whoever started it gets access to your GitHub account.
+3. Hopsworks notices the authorization within a few seconds and saves the login as the `github.com` host of the GitHub provider, with your GitHub login as the username.
+
+The login is stored the same way as a personal access token, so everything that uses your Git provider credential uses it: Git operations on repositories, jobs, apps and agent deployments started from a Git repository, Jupyter and the terminal.
+It replaces a token saved earlier for `github.com`, and Hopsworks asks you to confirm before it does.
+Other GitHub hosts, GitLab and BitBucket are configured with a token.
+
+!!! warning "Organizations may need to approve the login"
+    The login is an OAuth app token, not a personal access token.
+    An organization that [restricts OAuth apps](https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions), which GitHub turns on by default for new organizations, keeps its private repositories out of the login's reach until one of its owners approves the app.
+    Being logged in therefore does not mean every repository you can see on GitHub can be cloned.
+    If clones of an organization's repositories fail after you logged in, including ones that worked with the token the login replaced, ask an owner of that organization to approve the app (GitHub's authorization page has a `Request` button next to each organization), or remove the login and configure a personal access token again.
+
+!!! notice "Administrator setup"
+    By default the login uses the GitHub CLI's OAuth app, so it works with no setup.
+    To have your own name on GitHub's authorization page, and organizations approve your app instead of the GitHub CLI, register an OAuth app under your GitHub organization (`Settings` > `Developer settings` > `OAuth Apps`), tick `Enable Device Flow`, and set its client ID as the cluster configuration variable `github_device_login_client_id` (`variables.github_device_login_client_id` in the values of the `hopsworks` Helm chart).
+    No client secret is needed.
+    Set the variable to an empty value to turn the login off and leave only the token form.
+    The login requests the `repo` and `workflow` scopes.
+    If GitHub is reached through the proxy set in `git_github_https_proxy`, the login uses that proxy too.
+    The login supports an `http://` proxy, with or without a user name and password in the URL (percent-encode special characters); a proxy without a port is taken to listen on 1080, as git does.
+    With an `https://` or SOCKS proxy the login fails and says so, while git itself keeps working: users then configure a token.
+    If your organization restricts OAuth apps, approve the app the login uses for it (the GitHub CLI, or your own), or its members' logins cannot reach the organization's private repositories.
 
 ### Step 3: Provider is configured
 
@@ -33935,6 +34176,7 @@ Source: https://docs.hopsworks.ai/latest/user_guides/analytics/semantic_layer/ag
 The Hopsworks MCP server gives an agent tools to discover the metrics and saved queries of a project's semantic projects, query them, compile their definitions, and build Superset dashboards of them.
 The discovery and query tools have the names of the semantic layer tools of the dbt MCP server.
 `list_exports` lists the feature groups that saved queries keep filled, which an agent can then read like any feature group.
+An agent you deploy on Hopsworks gets the discovery and query tools from the agent SDK instead, with no MCP server to run, see [In an agent deployment][semantic-agent-tools-deployment].
 
 ## Run the MCP server { #semantic-agent-tools-server }
 
@@ -33977,6 +34219,73 @@ A metric that needs `metric_time`, such as a cumulative metric with a window, ne
 `validate_semantic_project` checks the definitions as they are in HopsFS, as a compile would, and stores nothing: the build that answers queries stays the one it was.
 `compile_semantic_project` makes them a build: files that have not changed return their existing build.
 In `FOLLOW` mode the resulting `VALID` build answers queries at once, which undoes a promote of an older build; in `PINNED` mode only promoted builds are served, see [Serving modes][semantic-overview-serving-modes].
+
+## In an agent deployment { #semantic-agent-tools-deployment }
+
+An [agent deployment][how-to-run-an-agent-deployment] answers metric questions with `semantic_tools`, which returns the read-only tools in the tool type of the agent's framework:
+
+```python
+from hopsworks_agents.protocol import semantic_tools
+
+agent = create_react_agent(llm, [*my_tools, *semantic_tools("langgraph", "sales")])
+```
+
+| Argument | Value |
+| --- | --- |
+| `framework` | `langgraph`, `llamaindex`, `openai_agents`, `claude_agents`, or `plain` for Python functions. `plain` is the default. |
+| `semantic_project` | The semantic project the tools answer from. With it, the tools take no `semantic_project` argument, so the model neither sees nor chooses the name. Without it, every tool takes the name and `list_semantic_projects` is added. |
+| `include` | The names of the tools to return; all of them by default. |
+
+The tools are `list_metrics`, `list_saved_queries`, `get_dimensions`, `get_entities`, `get_dimension_values`, `query_metrics`, `query_saved_query` and `get_metrics_compiled_sql`, with the arguments and the CSV answers of the [table above][semantic-agent-tools-list].
+The tools that compile definitions, read the query history, list exports or create dashboards are not among them.
+
+A tool never raises into the agent's loop.
+When the semantic layer is off, the semantic project has no valid build, the query is refused or the agent is not allowed, the tool's answer is a sentence saying so, which the model can act on.
+
+After the rows of an answer, a blank line and then lines that start with `Note:` say what to know about them:
+
+- The result reached the [row cap][semantic-query-limits], so there may be more rows than these. A result that exactly fills the cap is reported the same way, so this is not proof that rows are missing.
+- An older build answered, because the newest definitions have not compiled.
+- The answer was cut at 50,000 characters, so rows are missing.
+
+An agent that parses an answer as CSV itself splits the notes off first:
+
+```python
+from hopsworks_agents.protocol.semantic import split_notes
+
+rows, notes = split_notes(answer)
+```
+
+A row is never a blank line, so a value that itself starts with `Note:` stays a row.
+
+### Who the agent queries as { #semantic-agent-tools-deployment-identity }
+
+The agent queries as the member who last started or updated the deployment, on that member's Trino user, see [Who a query runs as][semantic-overview-identity].
+Every person who talks to the agent gets answers computed with that member's access, whatever their own.
+An update, a rollback or a Git sync by another member starts the new pods with that member's key, so from then on the agent queries as them.
+Deploy and update an agent only as a member who may read only what every one of its callers may see, and bind it to a semantic project scoped to that.
+
+The pods of an agent deployment get an API key of their own for this, with the `TRINO` scope.
+The key of a model deployment or a Python endpoint does not have the scope, and a deployment's key is never given it:
+
+- A deployment updated into an agent gets the agent's key for its new pods. The pods it replaces keep the key they had, also when the update is rejected.
+- A deployment updated out of an agent gets a key without the scope for its new pods, and the agent's key is deleted once the rollout is complete: when its last pod is gone and no revision that can still start a pod uses it. Revisions kept only as history do not keep it.
+- An agent that was running before the upgrade that added the tools gets its key the next time it is started or updated.
+
+### In a trace { #semantic-agent-tools-deployment-trace }
+
+With [tracing][how-to-run-an-agent-deployment] on, every query a tool runs is a span of its own, `semantic_layer.query`, under the span of the turn or of the tool call.
+It tells you where a number in an answer came from:
+
+| Attribute | Value |
+| --- | --- |
+| `hopsworks.semantic.project` | The semantic project. |
+| `hopsworks.semantic.sql` | The SQL the query compiled to. |
+| `hopsworks.semantic.build_id` | The build that answered. |
+| `hopsworks.semantic.stale` | Whether an older build answered. |
+| `hopsworks.semantic.truncated` | Whether the result reached the row cap, so there may be more rows. A result that exactly fills the cap is `true` as well, so `true` is not proof that rows are missing. |
+| `hopsworks.semantic.cache` | The outcome of the [result cache][semantic-result-cache]. |
+| `hopsworks.semantic.served_from` | The [export][semantic-exports-serving] the rows were read from, when they were not computed. |
 
 ## Coding agents { #semantic-agent-tools-skill }
 
@@ -41510,6 +41819,19 @@ Run `hops job list` in the agent container to check authenticated access without
     - <code class="doc-symbol doc-symbol-docs"></code> [Claude Agent SDK for Python](https://github.com/anthropics/claude-agent-sdk-python)
 
     <a class="hops-api-cta" href="../../../python-api/hopsworks/">Browse the full Python API :material-arrow-right:</a>
+
+### Answer from governed metrics
+
+An agent answers questions about business numbers from the project's [semantic layer][semantic-layer-guides] with `semantic_tools`, instead of writing SQL over tables it has to guess the meaning of:
+
+```python
+from hopsworks_agents.protocol import semantic_tools
+
+agent = create_react_agent(llm, [*my_tools, *semantic_tools("langgraph", "sales")])
+```
+
+The tools list the metrics of a semantic project, the dimensions they can be grouped by, and query them.
+Queries run as the member who last started or updated the deployment, for every person who talks to the agent, see [In an agent deployment][semantic-agent-tools-deployment].
 
 ### Deploy from a Git repository
 
@@ -58280,6 +58602,23 @@ The upgrade runs a new pre-upgrade hook Job, `semantic-gateway-signing-init`.
 It creates the Secret `semantic-gateway-signing` with a random key when the Secret holds none, and leaves a key that exists alone.
 It touches only that Secret, and the gateway's pods start once it has run.
 With `semantic-gateway.signingKey.existingSecret` set it does not run, see [The signing key][semantic-connect-admin-signing-key].
+
+### Backend role: Knative revisions { #upgrade-backend-role-knative-revisions }
+
+5.3 gives the pods of an agent deployment an API key of their own, and deletes it once no pod can use it, see [Who the agent queries as][semantic-agent-tools-deployment-identity].
+To tell a Knative revision that can still start a pod from one kept only as history, the backend reads each revision, which needs `get` on `revisions` in the API group `serving.knative.dev`.
+The chart's own role has the rule and needs nothing.
+
+A release that brings its own backend role, with `hopsworks.rbac.useExistingRole` or with `hopsworks.rbac.create: false`, has to add the rule to that role before the upgrade:
+
+```yaml
+- apiGroups: ["serving.knative.dev"]
+  resources: ["revisions"]
+  verbs: ["get"]
+```
+
+Without it nothing fails, but every retained revision counts as one that can start a pod.
+The key of a deployment that stopped being an agent, with its `TRINO` scope, then stays valid until the deployment is stopped or deleted.
 
 ### Kueue outside the Hopsworks namespace { #upgrade-kueue-external }
 
