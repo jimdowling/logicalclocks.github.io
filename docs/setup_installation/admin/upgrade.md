@@ -690,6 +690,20 @@ It creates the Secret `semantic-gateway-signing` with a random key when the Secr
 It touches only that Secret, and the gateway's pods start once it has run.
 With `semantic-gateway.signingKey.existingSecret` set it does not run, see [The signing key][semantic-connect-admin-signing-key].
 
+### Built-in transformation functions in Arrow mode { #upgrade-arrow-transformation-functions }
+
+5.3 adds the [`arrow` execution mode](../../user_guides/fs/transformation_functions.md#arrow-mode) for transformation functions, and the built-in functions run in it.
+Feature views and feature groups that exist keep the functions they were created with, and so do the functions stored in the feature store of an existing project.
+
+- **Update cloned Python environments first.**
+  A client older than 5.3 cannot load a feature view or feature group with an Arrow function, which includes one created with a built-in function imported from the 5.3 library.
+  Before you create one, update the Hopsworks library in each environment that trains, runs jobs or serves with it.
+- **Results that change.**
+  With a 32-bit float feature, the scalers compute in double precision.
+  `top_k_categorical_binner`, `impute_mode` and `impute_category` return strings, as they declare, for a feature of another type.
+- **Going back to 5.2.**
+  Delete the feature views, feature groups and stored transformation functions that have an Arrow function first, since 5.2 cannot read them.
+
 ### Backend role: Knative revisions { #upgrade-backend-role-knative-revisions }
 
 5.3 gives the pods of an agent deployment an API key of their own, and deletes it once no pod can use it, see [Who the agent queries as][semantic-agent-tools-deployment-identity].
