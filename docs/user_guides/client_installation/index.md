@@ -1372,6 +1372,7 @@ The Hopsworks MCP server, `hopsworks-mcp`, which ships with the `hopsworks` libr
 
 Context files are Markdown the chat agent reads beside the ontology.
 A Data owner or Data scientist writes them in **Settings > Context**, or asks the chat agent to; only a Data owner writes a policy, makes a document a policy or a policy something else, and adds, edits, removes, certifies or rejects the rules of a policy document.
+Every member sees what the agent reads in **Data > Context**: the context files under `/context/` and the ontology as Markdown under `/views/`, as the latest generation of the ontology holds them, each file rendered and its links followed.
 
 | Path | What it is | When the agent reads it |
 | --- | --- | --- |
