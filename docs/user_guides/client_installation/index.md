@@ -944,6 +944,7 @@ The **Exploration** page draws what the documents state:
 - **Processes**: each process as its steps in order, in a lane per role, with the systems each step uses and the business rules of its document.
 
 A view the documents give nothing for is not offered, except the **Taxonomy** and **Processes** views for Data owners and Data scientists ([Change the ontology in words][change-the-ontology-in-words]).
+In the **Taxonomy** and **Processes** views each term, link, step, role and system a document states carries its review state: a check when certified, a dashed circle and a dashed border or line while it waits for review, and a cross and a dotted border or line when rejected; the legend above the view says which is which.
 Selecting a node or a link opens its card with its statements, their citations, and **Certify** and **Reject**.
 
 From a terminal, as a Data owner or Data scientist:
