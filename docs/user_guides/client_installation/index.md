@@ -1293,8 +1293,8 @@ The agent picks what a question needs:
 - the app's planner, for a number, a trend, a list, a chart or what the documents say: the rest of this section describes its answers;
 - the ontology graph, with Cypher or by name, for what a term means, how items relate, a process's steps or a business rule;
 - the semantic layer, for the metrics and dimensions that exist;
-- the [context files][context-files-of-an-ontology] and Markdown views of the ontology, which it reads as files;
-- a shell in its own pod, with Python and the `hops` and `relate` command lines, and a directory of the conversation's own;
+- the [context files][context-files-of-an-ontology] and Markdown views of the ontology, which it reads as files, and the `hops-` skills of the Hopsworks client;
+- a shell in its own pod, with Python and the `hops` and `relate` command lines, and a directory of the conversation's own: it reads tables, which are feature groups, with `hops fg`;
 - the model's own knowledge, for a question that is not about the organisation.
 
 Every answer ends with where it came from, worked out from the tools the agent called: from your data, the ontology, your documents, the context files, commands it ran, or the model's general knowledge.
@@ -1376,7 +1376,7 @@ Every member sees what the agent reads in **Data > Context**: the context files 
 
 | Path | What it is | When the agent reads it |
 | --- | --- | --- |
-| `AGENTS.md` | How to answer from this ontology; the system starts with a default one | On every turn |
+| `AGENTS.md` | How to answer from this ontology and how to work in Hopsworks; the system starts with a default one, which names the project and the project user the agent runs as | On every turn |
 | `policies/<name>.md` | Rules that bind every answer they apply to | On every turn |
 | `skills/<name>/SKILL.md` | A procedure for a kind of question, with files beside it in `skills/<name>/references/` | Its description on every turn, the file when the description fits the question |
 | `guides/<name>.md` | How the organisation works | When it looks for it |
