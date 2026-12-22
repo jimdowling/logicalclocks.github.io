@@ -1294,7 +1294,7 @@ The agent picks what a question needs:
 - the ontology graph, with Cypher or by name, for what a term means, how items relate, a process's steps or a business rule;
 - the semantic layer, for the metrics and dimensions that exist;
 - the [context files][context-files-of-an-ontology] and Markdown views of the ontology, which it reads as files, and the `hops-` skills of the Hopsworks client;
-- a shell in its own pod, with Python and the `hops` and `relate` command lines, and a directory of the conversation's own: it reads tables, which are feature groups, with `hops fg`;
+- a shell in its own pod, with Python and the `hops` and `relate` command lines, and a directory of the conversation's own, deleted a day after the conversation's last question: it reads tables, which are feature groups, with `hops fg`;
 - the model's own knowledge, for a question that is not about the organisation.
 
 Every answer ends with where it came from, worked out from the tools the agent called: from your data, the ontology, your documents, the context files, commands it ran, or the model's general knowledge.
@@ -1372,6 +1372,7 @@ The Hopsworks MCP server, `hopsworks-mcp`, which ships with the `hopsworks` libr
 
 Context files are Markdown the chat agent reads beside the ontology.
 A Data owner or Data scientist writes them in **Settings > Context**, or asks the chat agent to; only a Data owner writes a policy, makes a document a policy or a policy something else, and adds, edits, removes, certifies or rejects the rules of a policy document.
+A file somebody else changed since you opened it is not replaced: the page says so, and you make your change in the file as it is now.
 Every member sees what the agent reads in **Data > Context**: the context files under `/context/` and the ontology as Markdown under `/views/`, as the latest generation of the ontology holds them, each file rendered and its links followed.
 
 | Path | What it is | When the agent reads it |
@@ -1395,6 +1396,7 @@ Compare the month with the same month a year earlier, and leave out orders that 
 
 The business rules of documents read as `policy` join the policies, in `policies/_documents.md`.
 The agent's prompt holds up to 32,000 characters of policies; past that it names the rest, for the agent to read before it answers.
+While the agent cannot read the context files, it says so and answers nothing, rather than answer without the policies.
 A policy says how the agent answers, and grants no access: a member's role and the semantic layer decide what an answer may show.
 
 The files are kept in the ontology graph, so each change is a generation, with who made it, and restoring an earlier generation brings back the files it had.
